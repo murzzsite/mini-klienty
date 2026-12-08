@@ -114,7 +114,7 @@ const plural=(n,a,b,c)=>n%10===1&&n%100!==11?a:n%10>=2&&n%10<=4&&(n%100<10||n%10
 /* Под нишу клиента меняется только этот блок */
 const NICHE={
  stages:['Росток','Листья','Бутон','Расцвёл'],
- means:['написал вам','идёт разговор','назначена встреча','оплатил'],
+ means:['новое сообщение','идёт разговор','назначена встреча','оплата прошла'],
  msg:[
   'здравствуйте! Получила ваше сообщение. Расскажите в двух словах, что сейчас беспокоит сильнее всего?',
   'как вы сейчас? Предлагаю короткое знакомство на 30 минут, это бесплатно. Удобнее днём или вечером?',
@@ -138,7 +138,7 @@ function load(done){const local=()=>{try{return JSON.parse(localStorage.getItem(
 /* растение */
 function plant(st,dry){
  const g=dry?'#b3a25a':'#3f9b55',l=dry?'#c9b86a':'#62bd6c',top=[96,70,50,40][st];
- const leaf=(y,d,s)=>`<path d="M50 ${y}q${d*s} -${s*.8} ${d*s*1.5} -${s*.15}q-${d*s*.6} ${s*.8} -${d*s*1.5} ${s*.15}z" fill="${l}"/>`;
+ const leaf=(y,d,s)=>`<path d="M50 ${y}q${d*s} -${s*.8} ${d*s*1.5} -${s*.15}q${-d*s*.6} ${s*.8} ${-d*s*1.5} ${s*.15}z" fill="${l}"/>`;
  let h=`<path d="M50 130C46 112 54 ${top+24} 50 ${top}" stroke="${g}" stroke-width="5" fill="none" stroke-linecap="round"/>`;
  h+=leaf(st?112:100,-1,15)+leaf(st?108:98,1,15);
  if(st>0)h+=leaf(86,-1,18)+leaf(78,1,18);
@@ -181,7 +181,7 @@ function person(id){
  const p=S.people.find(x=>x.id===id),text=p.n+', '+NICHE.msg[p.st],next=NICHE.stages[p.st+1];
  open(`<div class="top"><div><h1>${esc(p.n)}</h1><p class="mut">${NICHE.stages[p.st]}: ${NICHE.means[p.st]}</p></div><button class="x" aria-label="Закрыть">×</button></div>
  <div class="text">${esc(text)}</div><button class="btn coral" id="water">Отправить и полить</button>
- ${next?`<button class="btn" id="up" style="margin-top:8px">Уже ${NICHE.means[p.st+1]}</button>`:''}<button class="btn soft" id="del" style="margin-top:8px">Убрать из сада</button>`);
+ ${next?`<button class="btn" id="up" style="margin-top:8px">Дальше: ${NICHE.means[p.st+1]}</button>`:''}<button class="btn soft" id="del" style="margin-top:8px">Убрать из сада</button>`);
  $('water').onclick=async()=>{if(!await share(text))return;p.at=Date.now();p.touched=true;save();close();rain();draw(p.id)};
  if(next)$('up').onclick=()=>{p.st++;p.at=Date.now();p.touched=true;if(p.st===3)p.paid=Date.now();save();close();rain();draw(p.id)};
  $('del').onclick=e=>{if(e.target.dataset.sure){S.people=S.people.filter(x=>x.id!==id);save();close();draw()}else{e.target.dataset.sure=1;e.target.textContent='Нажмите ещё раз, чтобы убрать'}};
