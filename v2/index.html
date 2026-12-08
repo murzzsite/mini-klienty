@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>Клиенты каждый день</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400..800&display=swap" rel="stylesheet">
+<script src="https://telegram.org/js/telegram-web-app.js" defer></script>
+<style>
+:root{--ink:#101828;--mut:#5d6679;--line:#e4e7ee;--soft:#f4f6fa;--blue:#2347d9;--ok:#0f8a5f}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:#fff;color:var(--ink);font:400 16px/1.55 Onest,system-ui,sans-serif}
+main{max-width:560px;margin:0 auto;padding:22px 18px 100px}
+h1{font-size:30px;font-weight:800;line-height:1.12;letter-spacing:-.025em;text-wrap:balance}
+h2{font-size:19px;font-weight:700;line-height:1.3}
+.mut{color:var(--mut)}.sm{font-size:14px}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+a{color:var(--blue)}
+:focus-visible{outline:3px solid #9db0ff;outline-offset:2px}
+.prog{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:18px 0 6px}
+.prog i{height:6px;border-radius:6px;background:var(--line);transition:background .3s}
+.prog i.on{background:var(--ok)}
+.step{border-top:1px solid var(--line);padding:22px 0}
+.step .top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.min{font-size:13px;color:var(--mut);white-space:nowrap;padding-top:4px}
+.text{white-space:pre-wrap;background:var(--soft);border-radius:14px;padding:14px 16px;margin:12px 0}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;border-radius:14px;background:var(--blue);color:#fff;font-weight:700;padding:12px 16px;text-decoration:none;text-align:center}
+.btn.line{background:#fff;color:var(--ink);border:1px solid var(--line);font-weight:600;margin-top:8px}
+.done{min-height:44px;margin-top:6px;color:var(--mut);font-weight:600;width:100%}
+.step.ok .done{color:var(--ok)}
+.step.ok .body{display:none}.step.ok h2{color:var(--mut)}
+.days{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.days button{min-width:44px;min-height:44px;border-radius:12px;border:1px solid var(--line);font-size:20px}
+.days button:disabled{opacity:.3;cursor:default}
+details{border-top:1px solid var(--line)}
+summary{cursor:pointer;min-height:58px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:700;list-style:none}
+summary::after{content:"+";font-size:24px;color:var(--mut);font-weight:400}
+details[open] summary::after{content:"−"}
+details>div{padding-bottom:18px}
+nav{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(3,1fr);background:#fff;border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+nav button{min-height:52px;border-radius:12px;font-weight:700;color:var(--mut)}
+nav button[aria-current]{color:var(--blue);background:#eef1fd}
+section{display:none}section.on{display:block}
+.toast{position:fixed;left:16px;right:16px;bottom:90px;max-width:520px;margin:auto;background:var(--ink);color:#fff;padding:14px 16px;border-radius:14px;text-align:center}
+</style>
+</head>
+<body>
+<main>
+  <section id="today" class="on">
+    <div class="days"><button id="prev" aria-label="Предыдущий день">‹</button><b id="dn"></b><button id="next" aria-label="Следующий день">›</button></div>
+    <h1 id="head"></h1>
+    <div class="prog" aria-hidden="true"><i></i><i></i><i></i></div>
+    <p class="mut sm" id="state" aria-live="polite" style="margin-bottom:16px"></p>
+    <div id="steps"></div>
+    <p class="mut sm" style="border-top:1px solid var(--line);padding-top:16px">Ничего заполнять не нужно. На этом телефоне запоминаются только ваши галочки. Тексты - основа, поправьте под свои слова и услуги. Это образец для психолога.</p>
+  </section>
+  <section id="places"><h1>Где вас ищут</h1><p class="mut" style="margin:8px 0 16px">Нажмите, прочитайте одну строку, откройте.</p><div id="pl"></div></section>
+  <section id="answers"><h1>Что ответить</h1><p class="mut" style="margin:8px 0 16px">Выберите, что вам написали.</p><div id="an"></div></section>
+</main>
+<nav><button data-go="today" aria-current="page">Сегодня</button><button data-go="places">Где искать</button><button data-go="answers">Ответы</button></nav>
+<script src="content.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const get=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const today=new Date().toLocaleDateString('sv');
+const start=get('kk_start')||today;set('kk_start',start);
+const now=Math.min(DAYS.length-1,Math.max(0,Math.round((new Date(today)-new Date(start))/864e5)));
+let day=now,marks=get('kk_marks')||{};
+
+function toast(t){document.querySelector('.toast')?.remove();const d=document.createElement('div');d.className='toast';d.setAttribute('role','status');d.textContent=t;document.body.append(d);setTimeout(()=>d.remove(),3500)}
+function copy(t){
+  const fallback=()=>{const a=document.createElement('textarea');a.value=t;a.style.position='fixed';a.style.opacity=0;document.body.append(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}a.remove();toast(ok?'Текст скопирован':'Не скопировалось: выделите текст вручную')};
+  if(navigator.clipboard&&isSecureContext)navigator.clipboard.writeText(t).then(()=>toast('Текст скопирован. Вставьте его на площадке'),fallback);else fallback();
+}
+async function publish(t){if(navigator.share){try{await navigator.share({text:t});return}catch(e){if(e.name==='AbortError')return}}copy(t)}
+
+function render(){
+  const d=DAYS[day],reply=REPLY[day%REPLY.length],link=d.boost[3];
+  const m=marks[day]||[0,0,0],n=m.filter(Boolean).length;
+  $('dn').textContent=`День ${day+1} из ${DAYS.length}`;
+  $('prev').disabled=!day;$('next').disabled=day===DAYS.length-1;
+  $('head').textContent=n===3?'Всё на сегодня сделано':'Три действия, всё уже написано';
+  document.querySelectorAll('.prog i').forEach((e,i)=>e.classList.toggle('on',i<n));
+  $('state').textContent=n===3?'Завтра здесь будет новый день.':`Сделано ${n} из 3. Всего около 15 минут.`;
+  const step=(i,title,min,body)=>`<div class="step ${m[i]?'ok':''}"><div class="top"><h2>${title}</h2><span class="min">${min}</span></div><div class="body">${body}</div><button class="done" data-done="${i}" aria-pressed="${!!m[i]}">${m[i]?'✓ Сделано. Показать снова':'Отметить сделанным'}</button></div>`;
+  $('steps').innerHTML=
+    step(0,'Опубликуйте пост','2 мин',`<div class="text">${d.post}</div><button class="btn" data-pub>Опубликовать</button><button class="btn line" data-copy="post">Только скопировать</button>`)+
+    step(1,'Ответьте двум людям','10 мин',`<p class="mut sm" style="margin-top:6px">Откроется поиск по фразе «${d.q}». Выберите два свежих поста и напишите под ними. Текст можно взять такой:</p><div class="text">${reply}</div><a class="btn" href="${vk(d.q)}" target="_blank" rel="noopener" data-copy="reply">Скопировать и найти людей</a>`)+
+    step(2,d.boost[0],'3 мин',`<p class="mut sm" style="margin-top:6px">${d.boost[1]}</p><div class="text">${d.boost[2]}</div>`+(link?`<a class="btn" href="${link}" target="_blank" rel="noopener" data-copy="boost">Скопировать и открыть</a>`:'<button class="btn" data-copy="boost">Скопировать</button>'));
+}
+$('steps').onclick=e=>{
+  const b=e.target.closest('button,a');if(!b)return;const d=DAYS[day];
+  if('pub' in b.dataset)publish(d.post);
+  if(b.dataset.copy)copy({post:d.post,reply:REPLY[day%REPLY.length],boost:d.boost[2]}[b.dataset.copy]);
+  if(b.dataset.done){const m=marks[day]||[0,0,0];m[b.dataset.done]=m[b.dataset.done]?0:1;marks[day]=m;set('kk_marks',marks);render();window.Telegram?.WebApp?.HapticFeedback?.impactOccurred('light')}
+};
+$('prev').onclick=()=>{day--;render()};$('next').onclick=()=>{day++;render()};
+
+$('pl').innerHTML=PLACES.map(p=>`<details><summary>${p[0]}</summary><div><p>${p[1]}.</p><p class="mut sm" style="margin:6px 0 12px">${p[3]}</p><a class="btn" href="${p[2]}" target="_blank" rel="noopener">Открыть</a></div></details>`).join('');
+$('an').innerHTML=ANSWERS.map((a,i)=>`<details><summary>${a[0]}</summary><div><div class="text" style="margin-top:0">${a[1]}</div><button class="btn" data-a="${i}">Скопировать</button></div></details>`).join('');
+$('an').onclick=e=>{if(e.target.dataset.a)copy(ANSWERS[e.target.dataset.a][1])};
+document.querySelector('nav').onclick=e=>{const id=e.target.dataset.go;if(!id)return;document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===id));document.querySelectorAll('nav button').forEach(b=>b===e.target?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));scrollTo(0,0)};
+render();
+addEventListener('load',()=>{const tg=window.Telegram?.WebApp;if(tg){tg.ready();tg.expand()}});
+</script>
+</body>
+</html>
